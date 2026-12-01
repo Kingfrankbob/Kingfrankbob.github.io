@@ -144,7 +144,7 @@ function toBool(v) {
   return v === true || v === "TRUE" || v === "true";
 }
 
-const REPEAT_KEYS = ["never", "daily", "weekdays", "weekly", "monthly"];
+const REPEAT_KEYS = ["never", "daily", "weekdays", "weekly", "monthly", "custom"];
 function normalizeNag(v) {
   if (v === undefined || v === null || v === "") return 15;
   const n = Number(v);
@@ -177,6 +177,19 @@ function normalizeScheduleItem(x) {
   x.deleted = toBool(x.deleted);
   x.nagInterval = normalizeNag(x.nagInterval);
   x.repeat = normalizeRepeat(x.repeat);
+  const repeatDays = Array.isArray(x.repeatDays)
+    ? x.repeatDays
+    : String(x.repeatDays || "").split(",");
+  x.repeatDays = [
+    ...new Set(
+      repeatDays
+        .filter((day) => String(day).trim() !== "")
+        .map(Number),
+    ),
+  ].filter(
+    (day) => Number.isInteger(day) && day >= 0 && day <= 6,
+  );
+  x.repeatUntil = normalizeDate(x.repeatUntil);
   x.updatedAt = Number(x.updatedAt) || 0;
 }
 
@@ -768,7 +781,29 @@ const REPEAT_LABELS = {
   weekdays: "Repeats weekdays",
   weekly: "Repeats weekly",
   monthly: "Repeats monthly",
+  custom: "Custom days",
 };
+const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+function scheduleRepeatLabel(s) {
+  if (s.repeat === "custom" && s.repeatDays.length) {
+    return (
+      "Repeats " +
+      s.repeatDays.map((day) => WEEKDAY_LABELS[day]).join(", ")
+    );
+  }
+  return REPEAT_LABELS[s.repeat] || REPEAT_LABELS.never;
+}
+
+function toggleCustomRepeatOptions() {
+  const repeat = document.getElementById("scheduleRepeatInput").value;
+  document
+    .getElementById("scheduleRepeatOptions")
+    .classList.toggle("hidden", repeat === "never");
+  document
+    .getElementById("scheduleCustomDays")
+    .classList.toggle("hidden", repeat !== "custom");
+}
 
 function nagLabel(m) {
   m = Number(m) || 0;
@@ -805,7 +840,7 @@ function renderSchedule() {
 
     const repeatBadge =
       s.repeat !== "never"
-        ? `<span class="px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 text-[11px] font-medium"><i class="fa-solid fa-repeat mr-1"></i>${REPEAT_LABELS[s.repeat]}</span>`
+        ? `<span class="px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 text-[11px] font-medium"><i class="fa-solid fa-repeat mr-1"></i>${escapeHtml(scheduleRepeatLabel(s))}${s.repeatUntil ? ` through ${escapeHtml(s.repeatUntil)}` : ""}</span>`
         : "";
 
     div.innerHTML = `
@@ -836,6 +871,14 @@ function openScheduleModal(id = null) {
   document.getElementById("scheduleTimeInput").value = "12:00";
   document.getElementById("scheduleNagInput").value = "15";
   document.getElementById("scheduleRepeatInput").value = "never";
+  document.getElementById("scheduleRepeatUntilInput").value = "";
+  document
+    .querySelectorAll('input[name="scheduleRepeatDay"]')
+    .forEach((input) => (input.checked = false));
+  document.getElementById("scheduleRepeatDaysError").classList.add("hidden");
+  document
+    .getElementById("scheduleRepeatUntilError")
+    .classList.add("hidden");
   document.getElementById("scheduleModalTitle").innerText =
     "Add Schedule & Reminder Item";
 
@@ -848,10 +891,18 @@ function openScheduleModal(id = null) {
       document.getElementById("scheduleTimeInput").value = s.time;
       document.getElementById("scheduleNagInput").value = String(s.nagInterval);
       document.getElementById("scheduleRepeatInput").value = s.repeat;
+      document.getElementById("scheduleRepeatUntilInput").value =
+        s.repeatUntil || "";
+      document
+        .querySelectorAll('input[name="scheduleRepeatDay"]')
+        .forEach((input) => {
+          input.checked = s.repeatDays.includes(Number(input.value));
+        });
       document.getElementById("scheduleModalTitle").innerText =
         "Edit Schedule & Reminder Item";
     }
   }
+  toggleCustomRepeatOptions();
   document.getElementById("scheduleModal").classList.remove("hidden");
 }
 
@@ -868,11 +919,43 @@ function handleScheduleSubmit(e) {
   const nagInterval =
     Number(document.getElementById("scheduleNagInput").value) || 0;
   const repeat = document.getElementById("scheduleRepeatInput").value;
+  const repeatDays = Array.from(
+    document.querySelectorAll('input[name="scheduleRepeatDay"]:checked'),
+    (input) => Number(input.value),
+  );
+  const repeatUntil =
+    repeat === "never"
+      ? ""
+      : document.getElementById("scheduleRepeatUntilInput").value;
+  const repeatDaysError = document.getElementById("scheduleRepeatDaysError");
+  repeatDaysError.classList.toggle(
+    "hidden",
+    repeat !== "custom" || repeatDays.length > 0,
+  );
+  const repeatUntilError = document.getElementById("scheduleRepeatUntilError");
+  const invalidRepeatUntil = Boolean(repeatUntil && repeatUntil < date);
+  repeatUntilError.classList.toggle("hidden", !invalidRepeatUntil);
+  if (repeat === "custom" && repeatDays.length === 0) {
+    document.querySelector('input[name="scheduleRepeatDay"]').focus();
+    return;
+  }
+  if (invalidRepeatUntil) {
+    document.getElementById("scheduleRepeatUntilInput").focus();
+    return;
+  }
 
   if (id) {
     const s = appData.schedule.find((x) => x.id === id);
     if (s) {
-      Object.assign(s, { title, date, time, nagInterval, repeat });
+      Object.assign(s, {
+        title,
+        date,
+        time,
+        nagInterval,
+        repeat,
+        repeatDays,
+        repeatUntil,
+      });
       s.completed = false;
       s.updatedAt = Date.now();
     }
@@ -884,6 +967,8 @@ function handleScheduleSubmit(e) {
       time,
       nagInterval,
       repeat,
+      repeatDays,
+      repeatUntil,
       completed: false,
       deleted: false,
       updatedAt: Date.now(),
@@ -896,6 +981,8 @@ function handleScheduleSubmit(e) {
 }
 
 function nextOccurrence(s) {
+  if (s.repeat === "custom" && !s.repeatDays.length) return null;
+
   const [y, m, d] = s.date.split("-").map(Number);
   const [hh, mm] = (s.time || "00:00").split(":").map(Number);
   let cur = new Date(y, m - 1, d, 12, 0, 0);
@@ -908,6 +995,10 @@ function nextOccurrence(s) {
       const nm = cur.getMonth() + 1;
       const dim = new Date(cur.getFullYear(), nm + 1, 0).getDate();
       cur = new Date(cur.getFullYear(), nm, Math.min(baseDay, dim), 12, 0, 0);
+    } else if (s.repeat === "custom") {
+      do {
+        cur.setDate(cur.getDate() + 1);
+      } while (!s.repeatDays.includes(cur.getDay()));
     } else {
       cur.setDate(cur.getDate() + 1);
       if (s.repeat === "weekdays") {
@@ -928,6 +1019,11 @@ function nextOccurrence(s) {
   step();
   let guard = 0;
   while (stamp() <= Date.now() && guard++ < 2000) step();
+  if (
+    guard >= 2000 ||
+    (s.repeatUntil && localDateStr(cur) > s.repeatUntil)
+  )
+    return null;
   return localDateStr(cur);
 }
 
@@ -936,13 +1032,20 @@ function toggleScheduleCompletion(id) {
   if (!s) return;
 
   if (!s.completed && s.repeat !== "never") {
-    s.date = nextOccurrence(s);
-    s.completed = false;
+    const nextDate = nextOccurrence(s);
+    if (nextDate) {
+      s.date = nextDate;
+      s.completed = false;
+    } else {
+      s.completed = true;
+    }
     s.updatedAt = Date.now();
     renderAll();
     showMessage(
       "Done!",
-      `"${s.title}" is complete. Next reminder: ${s.date} at ${s.time}.`,
+      nextDate
+        ? `"${s.title}" is complete. Next reminder: ${s.date} at ${s.time}.`
+        : `"${s.title}" is complete. No further repeats are scheduled.`,
     );
     return;
   }
@@ -1021,6 +1124,7 @@ function checkReminders() {
 
   appData.schedule.forEach((s) => {
     if (s.deleted || s.completed) return;
+    if (s.repeatUntil && s.date > s.repeatUntil) return;
     const due = dueDateTime(s).getTime();
     if (isNaN(due)) return;
     const key = s.id + "|" + s.date + "|" + s.time;
@@ -1076,6 +1180,7 @@ function buildNagSchedule() {
   const horizon = now + 48 * 3600 * 1000;
   appData.schedule.forEach((s) => {
     if (s.deleted || s.completed) return;
+    if (s.repeatUntil && s.date > s.repeatUntil) return;
     const due = dueDateTime(s).getTime();
     if (isNaN(due)) return;
     const stepMs = (Number(s.nagInterval) || 0) * 60000;

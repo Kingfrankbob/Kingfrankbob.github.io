@@ -22,7 +22,7 @@ function doGet(e) {
 var SHEET_SCHEMAS = {
   Tasks: ["id", "title", "category", "priority", "dueDate", "dueTime", "completed", "deleted", "updatedAt"],
   Workouts: ["id", "name", "weight", "sets", "reps", "date", "deleted", "updatedAt"],
-  Schedule: ["id", "title", "date", "time", "completed", "nagInterval", "repeat", "deleted", "updatedAt"]
+  Schedule: ["id", "title", "date", "time", "completed", "nagInterval", "repeat", "repeatDays", "repeatUntil", "deleted", "updatedAt"]
 };
 
 function normalizeHeader(value) {
@@ -149,6 +149,8 @@ function readSheetData(ss, sheetName) {
         completed: value("completed", 4),
         nagInterval: value("nagInterval", 5),
         repeat: value("repeat", 6),
+        repeatDays: value("repeatDays", -1),
+        repeatUntil: date("repeatUntil", -1),
         deleted: value("deleted", 7),
         updatedAt: updatedAt(8)
       });
@@ -291,7 +293,7 @@ function doPost(e) {
       upsertSheetData("Schedule",
         SHEET_SCHEMAS.Schedule,
         data.schedule, 0,
-        function(s) { return [s.id, s.title, String(s.date), String(s.time), s.completed, s.nagInterval, s.repeat, s.deleted === true, s.updatedAt]; }
+        function(s) { return [s.id, s.title, String(s.date), String(s.time), s.completed, s.nagInterval, s.repeat, (s.repeatDays || []).join(","), String(s.repeatUntil || ""), s.deleted === true, s.updatedAt]; }
       );
     }
 
