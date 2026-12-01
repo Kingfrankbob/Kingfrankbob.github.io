@@ -74,6 +74,10 @@ function localDateStr(d) {
 
 function normalizeDate(val) {
   if (val === null || val === undefined || val === "") return "";
+  if (typeof val === "number" && Number.isFinite(val)) {
+    const date = new Date(Date.UTC(1899, 11, 30) + Math.floor(val) * 86400000);
+    return isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 10);
+  }
   const str = String(val).trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
   const isoDate = str.match(/^(\d{4}-\d{2}-\d{2})T/);
@@ -119,6 +123,10 @@ function repairLegacyCanvasTaskDate(task, rawDue, dueDate, dueTime) {
 
 function normalizeTime(val) {
   if (val === null || val === undefined || val === "") return "";
+  if (typeof val === "number" && Number.isFinite(val) && val >= 0 && val < 1) {
+    const totalMinutes = Math.round(val * 24 * 60) % (24 * 60);
+    return pad2(Math.floor(totalMinutes / 60)) + ":" + pad2(totalMinutes % 60);
+  }
   const str = String(val).trim();
   if (/^\d{1,2}:\d{2}$/.test(str))
     return pad2(str.split(":")[0]) + ":" + str.split(":")[1];
@@ -1515,8 +1523,16 @@ function addDays(date, n) {
   return d;
 }
 function parseDateTime(dateStr, timeStr) {
-  const [h, m] = (timeStr || "00:00").split(":").map(Number);
+  const time = timeStr || "00:00";
+  const match = time.match(/^(\d{1,2}):(\d{2})$/);
+  if (!match || Number(match[1]) > 23 || Number(match[2]) > 59) {
+    throw new Error("Invalid time value: " + time);
+  }
+  const [h, m] = match.slice(1).map(Number);
   const d = new Date(dateStr + "T00:00:00");
+  if (isNaN(d.getTime()) || localDateStr(d) !== dateStr) {
+    throw new Error("Invalid date value: " + dateStr);
+  }
   d.setHours(h, m, 0, 0);
   return d;
 }

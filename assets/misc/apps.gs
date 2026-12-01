@@ -19,53 +19,190 @@ function doGet(e) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
+var SHEET_SCHEMAS = {
+  Tasks: ["id", "title", "category", "priority", "dueDate", "dueTime", "completed", "deleted", "updatedAt"],
+  Workouts: ["id", "name", "weight", "sets", "reps", "date", "deleted", "updatedAt"],
+  Schedule: ["id", "title", "date", "time", "completed", "nagInterval", "repeat", "deleted", "updatedAt"]
+};
+
+function normalizeHeader(value) {
+  return String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function headerAliases(sheetName, header) {
+  var aliases = {
+    dueDate: ["date", "datedue"],
+    dueTime: ["time", "timedue"],
+    updatedAt: ["updated", "lastupdated", "modifiedat"],
+    nagInterval: ["nag", "nagintervalminutes"]
+  };
+  return [header].concat(aliases[header] || []).map(normalizeHeader);
+}
+
+function columnForHeader(headers, sheetName, field) {
+  var aliases = headerAliases(sheetName, field);
+  for (var i = 0; i < headers.length; i++) {
+    if (aliases.indexOf(normalizeHeader(headers[i])) !== -1) return i;
+  }
+  return -1;
+}
+
+function sheetDateValue(value, timeZone) {
+  if (value instanceof Date && !isNaN(value.getTime())) {
+    return Utilities.formatDate(value, timeZone, "yyyy-MM-dd");
+  }
+  if (typeof value === "number" && isFinite(value)) {
+    var date = new Date(Date.UTC(1899, 11, 30) + Math.floor(value) * 86400000);
+    return isNaN(date.getTime())
+      ? String(value)
+      : Utilities.formatDate(date, "UTC", "yyyy-MM-dd");
+  }
+  return value == null ? "" : String(value).trim();
+}
+
+function sheetTimeValue(value, timeZone) {
+  if (value instanceof Date && !isNaN(value.getTime())) {
+    return Utilities.formatDate(value, timeZone, "HH:mm");
+  }
+  if (typeof value === "number" && isFinite(value) && value >= 0 && value < 1) {
+    var minutes = Math.round(value * 24 * 60) % (24 * 60);
+    return (
+      ("0" + Math.floor(minutes / 60)).slice(-2) +
+      ":" +
+      ("0" + minutes % 60).slice(-2)
+    );
+  }
+  var text = value == null ? "" : String(value).trim();
+  var timeMatch = text.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if (timeMatch) {
+    return ("0" + timeMatch[1]).slice(-2) + ":" + timeMatch[2];
+  }
+  var timestamp = new Date(text);
+  if (text && !isNaN(timestamp.getTime())) {
+    return Utilities.formatDate(timestamp, timeZone, "HH:mm");
+  }
+  return text;
+}
+
 function readSheetData(ss, sheetName) {
   var sheet = ss.getSheetByName(sheetName);
   if (!sheet) return [];
 
   var rows = sheet.getDataRange().getValues();
+  if (rows.length < 2) return [];
+  var headers = rows[0];
+  var timeZone = ss.getSpreadsheetTimeZone();
   var items = [];
   for (var i = 1; i < rows.length; i++) {
     var row = rows[i];
-    if (!row[0]) continue;
+    var idColumn = columnForHeader(headers, sheetName, "id");
+    var id = idColumn >= 0 ? row[idColumn] : row[0];
+    if (!id) continue;
+
+    function value(field, fallbackIndex) {
+      var column = columnForHeader(headers, sheetName, field);
+      return row[column >= 0 ? column : fallbackIndex];
+    }
+
+    function date(field, fallbackIndex) {
+      return sheetDateValue(value(field, fallbackIndex), timeZone);
+    }
+
+    function time(field, fallbackIndex) {
+      return sheetTimeValue(value(field, fallbackIndex), timeZone);
+    }
+
+    function updatedAt(fallbackIndex) {
+      var result = value("updatedAt", fallbackIndex);
+      return result instanceof Date ? result.getTime() : result;
+    }
 
     if (sheetName === "Tasks") {
       items.push({
-        id: String(row[0]),
-        title: row[1],
-        category: row[2],
-        priority: row[3],
-        dueDate: row[4],
-        completed: row[5],
-        deleted: row[6],
-        updatedAt: row[7]
+        id: String(id),
+        title: value("title", 1),
+        category: value("category", 2),
+        priority: value("priority", 3),
+        dueDate: date("dueDate", 4),
+        dueTime: time("dueTime", -1),
+        completed: value("completed", 6),
+        deleted: value("deleted", 7),
+        updatedAt: updatedAt(8)
       });
     } else if (sheetName === "Workouts") {
       items.push({
-        id: String(row[0]),
-        name: row[1],
-        weight: row[2],
-        sets: row[3],
-        reps: row[4],
-        date: row[5],
-        deleted: row[6],
-        updatedAt: row[7]
+        id: String(id),
+        name: value("name", 1),
+        weight: value("weight", 2),
+        sets: value("sets", 3),
+        reps: value("reps", 4),
+        date: date("date", 5),
+        deleted: value("deleted", 6),
+        updatedAt: updatedAt(7)
       });
     } else if (sheetName === "Schedule") {
       items.push({
-        id: String(row[0]),
-        title: row[1],
-        date: row[2],
-        time: row[3],
-        completed: row[4],
-        nagInterval: row[5],
-        repeat: row[6],
-        deleted: row[7],
-        updatedAt: row[8]
+        id: String(id),
+        title: value("title", 1),
+        date: date("date", 2),
+        time: time("time", 3),
+        completed: value("completed", 4),
+        nagInterval: value("nagInterval", 5),
+        repeat: value("repeat", 6),
+        deleted: value("deleted", 7),
+        updatedAt: updatedAt(8)
       });
     }
   }
   return items;
+}
+
+function migrateSheetHeaders(ss, sheetName, sheet) {
+  var headers = SHEET_SCHEMAS[sheetName];
+  if (!sheet) {
+    sheet = ss.insertSheet(sheetName);
+    sheet.appendRow(headers);
+    return sheet;
+  }
+
+  var lastRow = sheet.getLastRow();
+  var lastColumn = sheet.getLastColumn();
+  if (!lastRow || !lastColumn) {
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    return sheet;
+  }
+
+  var oldRows = sheet.getRange(1, 1, lastRow, lastColumn).getValues();
+  var oldHeaders = oldRows[0];
+  var recognized = columnForHeader(oldHeaders, sheetName, "id") >= 0;
+  headers.forEach(function(field) {
+    if (columnForHeader(oldHeaders, sheetName, field) >= 0) recognized = true;
+  });
+  if (!recognized) {
+    throw new Error("Could not recognize the header row in the " + sheetName + " sheet.");
+  }
+
+  var extraHeaders = oldHeaders.filter(function(header) {
+    return headers.every(function(field) {
+      return headerAliases(sheetName, field).indexOf(normalizeHeader(header)) === -1;
+    });
+  });
+  var migratedHeaders = headers.concat(extraHeaders);
+  var migratedRows = [migratedHeaders];
+  for (var r = 1; r < oldRows.length; r++) {
+    var oldRow = oldRows[r];
+    var newRow = headers.map(function(field) {
+      var column = columnForHeader(oldHeaders, sheetName, field);
+      return column >= 0 ? oldRow[column] : "";
+    });
+    extraHeaders.forEach(function(extraHeader) {
+      var column = oldHeaders.indexOf(extraHeader);
+      newRow.push(column >= 0 ? oldRow[column] : "");
+    });
+    migratedRows.push(newRow);
+  }
+  sheet.getRange(1, 1, migratedRows.length, migratedHeaders.length).setValues(migratedRows);
+  return sheet;
 }
 
 function doPost(e) {
@@ -109,11 +246,7 @@ function doPost(e) {
 
     // Incremental Upsert Helper
     function upsertSheetData(sheetName, headers, items, keyColIndex, mapRow) {
-      var sheet = ss.getSheetByName(sheetName);
-      if (!sheet) {
-        sheet = ss.insertSheet(sheetName);
-        sheet.appendRow(headers);
-      }
+      var sheet = migrateSheetHeaders(ss, sheetName, ss.getSheetByName(sheetName));
       
       var data = sheet.getDataRange().getValues();
       var existingMap = {}; // id -> rowIndex (1-based)
@@ -138,16 +271,16 @@ function doPost(e) {
     // Sync Tasks (Incremental)
     if (data.tasks) {
       upsertSheetData("Tasks", 
-        ["id", "title", "category", "priority", "dueDate", "completed", "deleted", "updatedAt"],
+        SHEET_SCHEMAS.Tasks,
         data.tasks, 0,
-        function(t) { return [t.id, t.title, t.category, t.priority, String(t.dueDate), t.completed, t.deleted === true, t.updatedAt]; }
+        function(t) { return [t.id, t.title, t.category, t.priority, String(t.dueDate), String(t.dueTime || ""), t.completed, t.deleted === true, t.updatedAt]; }
       );
     }
 
     // Sync Workouts (Incremental)
     if (data.workouts) {
       upsertSheetData("Workouts",
-        ["id", "name", "weight", "sets", "reps", "date", "deleted", "updatedAt"],
+        SHEET_SCHEMAS.Workouts,
         data.workouts, 0,
         function(w) { return [w.id, w.name, w.weight, w.sets, w.reps, String(w.date), w.deleted === true, w.updatedAt]; }
       );
@@ -156,7 +289,7 @@ function doPost(e) {
     // Sync Schedule (Incremental)
     if (data.schedule) {
       upsertSheetData("Schedule",
-        ["id", "title", "date", "time", "completed", "nagInterval", "repeat", "deleted", "updatedAt"],
+        SHEET_SCHEMAS.Schedule,
         data.schedule, 0,
         function(s) { return [s.id, s.title, String(s.date), String(s.time), s.completed, s.nagInterval, s.repeat, s.deleted === true, s.updatedAt]; }
       );
