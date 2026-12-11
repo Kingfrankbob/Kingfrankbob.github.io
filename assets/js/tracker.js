@@ -167,6 +167,10 @@ function normalizeWorkout(w) {
   w.weight = parseFloat(w.weight) || 0;
   w.sets = parseInt(w.sets) || 0;
   w.reps = parseInt(w.reps) || 0;
+  w.activityType = w.activityType || "strength";
+  w.unit = String(w.unit || "lbs").toLowerCase();
+  w.duration = parseInt(w.duration) || 0;
+  w.distance = parseFloat(w.distance) || 0;
   w.deleted = toBool(w.deleted);
   w.updatedAt = Number(w.updatedAt) || 0;
 }
@@ -622,6 +626,26 @@ function saveGeminiKey() {
 }
 
 // --- WORKOUTS ENGINE ---
+function formatWorkoutMetric(workout) {
+  const activityType = workout.activityType || "strength";
+  if (activityType === "running" || activityType === "walking") {
+    const duration = workout.duration ? `${workout.duration} min` : "";
+    if (workout.unit === "mph") {
+      return `${workout.weight} mph${duration ? ` · ${duration}` : ""}`;
+    }
+    if (workout.unit === "mi" || workout.unit === "yards") {
+      return `${workout.weight} ${workout.unit}${duration ? ` · ${duration}` : ""}`;
+    }
+    return `${duration || "Cardio session"}`;
+  }
+  if (activityType === "cardio") {
+    return workout.duration
+      ? `${workout.duration} min · ${workout.sets || 0} rounds`
+      : `${workout.sets || 0} sets × ${workout.reps || 0} reps`;
+  }
+  return `${workout.weight} ${workout.unit || "lbs"} × ${workout.sets} sets × ${workout.reps} reps`;
+}
+
 function renderWorkouts() {
   const grid = document.getElementById("workoutGrid");
   grid.innerHTML = "";
@@ -653,9 +677,8 @@ function renderWorkouts() {
             <div class="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl space-y-2">
                 <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Latest Session (${latest.date})</p>
                 <div class="flex justify-between items-center text-sm font-medium">
-                    <span>Weight: <strong class="text-emerald-600">${latest.weight} lbs</strong></span>
-                    <span>Sets: <strong>${latest.sets}</strong></span>
-                    <span>Reps: <strong>${latest.reps}</strong></span>
+                    <span class="px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold uppercase">${escapeHtml(latest.activityType || "strength")}</span>
+                    <strong class="text-emerald-600 text-right">${escapeHtml(formatWorkoutMetric(latest))}</strong>
                 </div>
             </div>
             <div class="space-y-1">
@@ -666,7 +689,7 @@ function renderWorkouts() {
                         .slice(1)
                         .map(
                           (l) =>
-                            `<div class="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800 text-slate-600 dark:text-slate-400"><span>${l.date}</span><span>${l.weight} lbs × ${l.sets}s × ${l.reps}r</span></div>`,
+                          `<div class="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800 text-slate-600 dark:text-slate-400"><span>${l.date}</span><span>${escapeHtml(formatWorkoutMetric(l))}</span></div>`,
                         )
                         .join("") ||
                       '<span class="text-slate-400 italic">No prior sessions</span>'
@@ -683,8 +706,30 @@ function openWorkoutModal() {
   document.getElementById("workoutWeightInput").value = "";
   document.getElementById("workoutSetsInput").value = "3";
   document.getElementById("workoutRepsInput").value = "8";
+  document.getElementById("workoutActivityInput").value = "strength";
+  updateWorkoutUnitOptions();
   document.getElementById("workoutDateInput").value = localDateStr(new Date());
   document.getElementById("workoutModal").classList.remove("hidden");
+}
+
+function updateWorkoutUnitOptions() {
+  const activity = document.getElementById("workoutActivityInput").value;
+  const unitSelect = document.getElementById("workoutUnitInput");
+  const options = activity === "strength"
+    ? ["lbs", "kg"]
+    : activity === "running" || activity === "walking"
+      ? ["mph", "minutes", "mi", "yards"]
+      : ["minutes", "seconds", "rounds"];
+  unitSelect.innerHTML = options.map((unit) =>
+    `<option value="${unit}">${unit}</option>`
+  ).join("");
+  if (activity === "running") {
+    document.getElementById("workoutWeightInput").value = "5.0";
+  } else if (activity === "walking") {
+    document.getElementById("workoutWeightInput").value = "3.5";
+  } else if (activity !== "strength") {
+    document.getElementById("workoutWeightInput").value = "0";
+  }
 }
 
 function closeWorkoutModal() {
@@ -700,6 +745,8 @@ function handleWorkoutSubmit(e) {
   const sets = parseInt(document.getElementById("workoutSetsInput").value);
   const reps = parseInt(document.getElementById("workoutRepsInput").value);
   const date = document.getElementById("workoutDateInput").value;
+  const activityType = document.getElementById("workoutActivityInput").value;
+  const unit = document.getElementById("workoutUnitInput").value;
 
   appData.workouts.push({
     id: "w_" + Math.random().toString(36).substr(2, 9),
@@ -707,6 +754,11 @@ function handleWorkoutSubmit(e) {
     weight,
     sets,
     reps,
+    activityType,
+    unit,
+    duration: ["running", "walking", "cardio"].includes(activityType) ? reps : 0,
+    distance: ["running", "walking"].includes(activityType) &&
+      ["mi", "yards"].includes(unit) ? weight : 0,
     date,
     updatedAt: Date.now(),
   });

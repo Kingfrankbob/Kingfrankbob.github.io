@@ -276,8 +276,8 @@
                     <!-- Initial Weight and Units -->
                     <div class="grid grid-cols-3 gap-3">
                         <div class="col-span-2">
-                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">
-                                Starting Weight
+                            <label id="setupMetricLabel" class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">
+                                Starting Weight / Speed
                             </label>
                             <input type="number" id="setupWeight" min="0" step="0.5" value="135" required
                                 class="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl py-3.5 px-4 text-slate-100 outline-none text-base font-bold transition-all">
@@ -290,6 +290,12 @@
                                 class="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl py-3.5 px-3 text-slate-100 outline-none text-sm font-bold transition-all cursor-pointer">
                                 <option value="lbs">lbs</option>
                                 <option value="kg">kg</option>
+                                <option value="mph">mph</option>
+                                <option value="minutes">minutes</option>
+                                <option value="seconds">seconds</option>
+                                <option value="yards">yards</option>
+                                <option value="rounds">rounds</option>
+                                <option value="bodyweight">bodyweight</option>
                             </select>
                         </div>
                     </div>
@@ -389,7 +395,7 @@
                     <div class="bg-slate-950 border border-slate-800 p-4 rounded-2xl flex flex-col justify-between">
                         <span
                             class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                            <i class="fa-solid fa-weight-hanging text-emerald-400"></i> Weight (<span
+                            <i class="fa-solid fa-weight-hanging text-emerald-400"></i> <span id="activeMetricLabel">Weight</span> (<span
                                 id="activeUnitLabel">lbs</span>)
                         </span>
 
@@ -415,7 +421,7 @@
                     <div class="bg-slate-950 border border-slate-800 p-4 rounded-2xl flex flex-col justify-between">
                         <span
                             class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                            <i class="fa-solid fa-rotate-right text-cyan-400"></i> Reps Completed
+                            <i class="fa-solid fa-rotate-right text-cyan-400"></i> <span id="activeRepsLabel">Reps Completed</span>
                         </span>
 
                         <div class="flex items-center justify-between my-2">
@@ -441,7 +447,7 @@
                 <div id="weightChangeIndicator"
                     class="hidden bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs px-3 py-2 rounded-xl flex items-center gap-2">
                     <i class="fa-solid fa-triangle-exclamation text-amber-400"></i>
-                    <span>Weight modified from previous set (<span id="prevWeightDiffText">135 lbs</span>)</span>
+                    <span>Value modified from previous set (<span id="prevWeightDiffText">135 lbs</span>)</span>
                 </div>
 
                 <!-- Primary Action Buttons -->
@@ -504,7 +510,7 @@
                 <div class="bg-slate-950 border border-slate-800/80 p-4 rounded-2xl my-5 text-left">
                     <div class="flex justify-between items-center mb-2">
                         <span class="text-xs font-bold uppercase tracking-wider text-slate-400">
-                            <span id="restNextAction">Prepare Weight For Set</span> #<span id="nextSetNumber">2</span>
+                            <span id="restNextAction">Prepare Value For Set</span> #<span id="nextSetNumber">2</span>
                         </span>
                         <span class="text-xs text-emerald-400 font-semibold" id="restWeightStatus">Ready</span>
                     </div>
@@ -780,6 +786,46 @@
             return rows;
         }
 
+        function normalizeRoutineUnit(unit) {
+            const normalized = (unit || '').toLowerCase().trim();
+            if (['lbs', 'lb', 'pounds'].includes(normalized)) return 'lbs';
+            if (['kg', 'kgs', 'kilograms'].includes(normalized)) return 'kg';
+            if (normalized === 'mph (minutes)' || normalized === 'mph') return 'mph';
+            if (normalized === 'lbs (yards)' || normalized === 'yards') return 'lbs (yards)';
+            if (normalized === 'bodyweight') return 'bodyweight';
+            if (normalized === 'reps') return 'reps';
+            if (normalized === 'rounds') return 'rounds';
+            if (normalized === 'minutes') return 'minutes';
+            if (normalized === 'seconds') return 'seconds';
+            return normalized;
+        }
+
+        function formatRoutineExercise(exercise) {
+            const unit = normalizeRoutineUnit(exercise.unit);
+            if (unit === 'mph') return `${exercise.weight} mph · ${exercise.reps} min`;
+            if (unit === 'minutes') return `${exercise.reps} min`;
+            if (unit === 'seconds') return `${exercise.reps} sec`;
+            if (unit === 'lbs (yards)' || unit === 'yards') {
+                return `${exercise.weight} lbs · ${exercise.reps} yd`;
+            }
+            if (unit === 'rounds') return `${exercise.sets} rounds · ${exercise.reps} rep/round`;
+            if (unit === 'bodyweight') return `Bodyweight · ${exercise.reps} reps`;
+            if (unit === 'reps') return `${exercise.reps} reps`;
+            if (unit === 'lbs' || unit === 'kg') return `${exercise.weight} ${unit} × ${exercise.reps} reps`;
+            return `${exercise.weight} ${unit || ''} × ${exercise.reps}`.trim();
+        }
+
+        function getRoutineMetricLabels(unit) {
+            const normalized = normalizeRoutineUnit(unit);
+            if (normalized === 'mph') return { metric: 'Speed', reps: 'Duration (min)' };
+            if (normalized === 'minutes') return { metric: 'Duration', reps: 'Minutes' };
+            if (normalized === 'seconds') return { metric: 'Duration', reps: 'Seconds' };
+            if (normalized === 'lbs (yards)' || normalized === 'yards') return { metric: 'Load', reps: 'Distance (yd)' };
+            if (normalized === 'rounds') return { metric: 'Round Time', reps: 'Rounds' };
+            if (normalized === 'bodyweight') return { metric: 'Bodyweight', reps: 'Reps Completed' };
+            return { metric: 'Weight', reps: 'Reps Completed' };
+        }
+
         async function importWorkoutCSV(event) {
             event.preventDefault();
             const status = document.getElementById('csvImportStatus');
@@ -813,7 +859,7 @@
                     const sets = Number(valueAt(setsColumn));
                     const reps = Number(valueAt(repsColumn));
                     const weight = Number(valueAt(weightColumn));
-                    const unit = (valueAt(unitColumn) || 'lbs').toLowerCase();
+                    const unit = normalizeRoutineUnit(valueAt(unitColumn) || 'lbs');
                     const rest = valueAt(restColumn) === '' ? 90 : Number(valueAt(restColumn));
 
                     if (!exercise) throw new Error(`Row ${rowNumber}: exercise name is required.`);
@@ -821,7 +867,8 @@
                     if (!Number.isInteger(reps) || reps < 1 || reps > 999) throw new Error(`Row ${rowNumber}: reps must be a whole number from 1 to 999.`);
                     if (valueAt(weightColumn) === '') throw new Error(`Row ${rowNumber}: weight is required (use 0 for bodyweight).`);
                     if (!Number.isFinite(weight) || weight < 0) throw new Error(`Row ${rowNumber}: weight must be zero or greater.`);
-                    if (!['lbs', 'kg'].includes(unit)) throw new Error(`Row ${rowNumber}: unit must be lbs or kg.`);
+                    const supportedUnits = ['lbs', 'kg', 'mph', 'minutes', 'seconds', 'lbs (yards)', 'yards', 'rounds', 'bodyweight', 'reps'];
+                    if (!supportedUnits.includes(unit) && unit !== '') throw new Error(`Row ${rowNumber}: unsupported unit "${valueAt(unitColumn)}". Use lbs, kg, mph, minutes, seconds, yards, rounds, bodyweight, or reps.`);
                     if (!Number.isInteger(rest) || rest < 0 || rest > 3600) throw new Error(`Row ${rowNumber}: rest_seconds must be a whole number from 0 to 3600.`);
                     return { name: exercise, sets, reps, weight, unit, rest };
                 });
@@ -870,7 +917,7 @@
                     <div>
                         <h4 class="font-display text-xl font-bold uppercase text-slate-100">${escapeHtml(program.name)}</h4>
                         <p class="text-xs text-slate-400">${program.exercises.length} exercises · ${program.exercises.reduce((total, exercise) => total + Number(exercise.sets || 0), 0)} planned sets</p>
-                        <p class="mt-1 text-[11px] text-slate-500">${program.exercises.map(exercise => `${escapeHtml(exercise.name)} (${exercise.sets}×${exercise.reps})`).join(' · ')}</p>
+                        <p class="mt-1 text-[11px] text-slate-500">${program.exercises.map(exercise => `${escapeHtml(exercise.name)} (${exercise.sets} × ${formatRoutineExercise(exercise)})`).join(' · ')}</p>
                     </div>
                     <div class="flex shrink-0 gap-2">
                         <button onclick="startImportedWorkoutById('${escapeHtml(program.id)}')"
@@ -888,7 +935,7 @@
             const selected = getImportedWorkouts().find(program => program.id === document.getElementById('runnerWorkoutSelect').value);
             const preview = document.getElementById('runnerWorkoutPreview');
             preview.innerHTML = selected
-                ? selected.exercises.map((exercise, index) => `<div class="flex justify-between gap-3 border-b border-slate-800 py-2 last:border-0"><span>${index + 1}. ${escapeHtml(exercise.name)}</span><span class="shrink-0">${exercise.sets} sets × ${exercise.reps} reps · ${exercise.rest}s rest</span></div>`).join('')
+                ? selected.exercises.map((exercise, index) => `<div class="flex justify-between gap-3 border-b border-slate-800 py-2 last:border-0"><span>${index + 1}. ${escapeHtml(exercise.name)}</span><span class="shrink-0">${exercise.sets} sets × ${formatRoutineExercise(exercise)} · ${exercise.rest}s rest</span></div>`).join('')
                 : '<p>Import a workout plan to use the guided runner.</p>';
             document.getElementById('startImportedWorkoutButton').disabled = !selected;
         }
@@ -939,10 +986,28 @@
             document.getElementById('headerWorkoutName').innerText = `${state.routineName} · ${title}`;
             document.getElementById('activeWorkoutTitle').innerText = title;
             document.getElementById('activeUnitLabel').innerText = exercise.unit;
+            const labels = getRoutineMetricLabels(exercise.unit);
+            document.getElementById('activeMetricLabel').innerText = labels.metric;
+            document.getElementById('activeRepsLabel').innerText = labels.reps;
             setAnimationForExercise(exercise.name);
             updateActiveSetUI();
             switchView('active');
         }
+
+        document.getElementById('setupUnit').addEventListener('change', (event) => {
+            const labels = getRoutineMetricLabels(event.target.value);
+            document.getElementById('setupMetricLabel').innerText =
+                event.target.value === 'mph' ? 'Starting Speed' :
+                event.target.value === 'minutes' || event.target.value === 'seconds' ? 'Starting Duration' :
+                event.target.value === 'yards' ? 'Starting Distance' :
+                'Starting Weight';
+            document.getElementById('setupWeight').value =
+                event.target.value === 'mph' ? '5.0' :
+                event.target.value === 'minutes' ? '30' :
+                event.target.value === 'seconds' ? '45' :
+                event.target.value === 'yards' ? '40' :
+                event.target.value === 'bodyweight' || event.target.value === 'rounds' ? '0' : '135';
+        });
 
         function setAnimationForExercise(name) {
             const lowerName = name.toLowerCase();
@@ -998,6 +1063,9 @@
             document.getElementById('headerWorkoutName').innerText = name;
             document.getElementById('activeWorkoutTitle').innerText = name;
             document.getElementById('activeUnitLabel').innerText = unit;
+            const labels = getRoutineMetricLabels(unit);
+            document.getElementById('activeMetricLabel').innerText = labels.metric;
+            document.getElementById('activeRepsLabel').innerText = labels.reps;
             updateActiveSetUI();
 
             switchView('active');
