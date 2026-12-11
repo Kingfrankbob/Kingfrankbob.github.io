@@ -258,9 +258,20 @@
                         <h2 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Workouts &
                             Progressive Overload</h2>
                         <p class="text-sm text-slate-500 dark:text-slate-400">Track your lifts and let Gemini AI
-                            calculate your progressive overload recommendations.</p>
+                            calculate your progressive overload recommendations. Import IronPulse sets or sync tracker
+                            workouts to its history using the same browser and site origin.</p>
                     </div>
-                    <div class="flex items-center space-x-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="importIronPulseWorkouts()"
+                            class="inline-flex items-center justify-center space-x-2 px-4 py-2.5 rounded-xl bg-cyan-50 dark:bg-cyan-950/40 hover:bg-cyan-100 dark:hover:bg-cyan-900/60 text-cyan-700 dark:text-cyan-300 font-medium transition border border-cyan-200 dark:border-cyan-900">
+                            <i class="fa-solid fa-file-import"></i>
+                            <span>Import IronPulse</span>
+                        </button>
+                        <button onclick="syncWorkoutsToIronPulse()"
+                            class="inline-flex items-center justify-center space-x-2 px-4 py-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 font-medium transition border border-indigo-200 dark:border-indigo-900">
+                            <i class="fa-solid fa-right-left"></i>
+                            <span>Sync to IronPulse</span>
+                        </button>
                         <button onclick="openWorkoutModal()"
                             class="inline-flex items-center justify-center space-x-2 px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-medium transition border border-slate-200 dark:border-slate-700">
                             <i class="fa-solid fa-plus"></i>

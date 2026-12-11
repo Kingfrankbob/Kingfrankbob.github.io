@@ -701,6 +701,164 @@ function renderWorkouts() {
   }
 }
 
+const IRONPULSE_HISTORY_KEY = "ironpulse_workout_history_v1";
+
+function getIronPulseHistory() {
+  const rawHistory = localStorage.getItem(IRONPULSE_HISTORY_KEY);
+  if (!rawHistory) return [];
+
+  const history = JSON.parse(rawHistory);
+  if (!Array.isArray(history)) {
+    throw new Error("IronPulse workout history is not a valid list.");
+  }
+  return history;
+}
+
+function makeIronPulseWorkoutId(sessionId, setIndex) {
+  return `ironpulse_${encodeURIComponent(String(sessionId))}_${setIndex}`;
+}
+
+function isIronPulseWorkout(workout) {
+  return (
+    workout.sourceApp === "ironpulse" ||
+    String(workout.id).startsWith("ironpulse_")
+  );
+}
+
+function importIronPulseWorkouts() {
+  try {
+    const history = getIronPulseHistory();
+    const existingIds = new Set(appData.workouts.map((workout) => String(workout.id)));
+    let importedCount = 0;
+    let skippedCount = 0;
+
+    history.forEach((session, sessionIndex) => {
+      if (session && session.sourceApp === "productivity-hub") return;
+      if (!session || !session.name || !Array.isArray(session.sets)) {
+        skippedCount++;
+        return;
+      }
+
+      const sessionId =
+        session.id || `${session.startTime || "unknown"}_${session.name}_${sessionIndex}`;
+      const date = normalizeDate(session.startTime);
+      session.sets.forEach((set, setIndex) => {
+        if (
+          !set ||
+          set.weight === null ||
+          set.weight === "" ||
+          set.reps === null ||
+          set.reps === "" ||
+          !Number.isFinite(Number(set.weight)) ||
+          !Number.isFinite(Number(set.reps))
+        ) {
+          skippedCount++;
+          return;
+        }
+
+        const id = makeIronPulseWorkoutId(sessionId, setIndex);
+        if (existingIds.has(id)) {
+          skippedCount++;
+          return;
+        }
+
+        const unit = String(session.unit || "lbs").toLowerCase();
+        const activityType =
+          ["mph", "mi", "yards"].includes(unit)
+            ? "running"
+            : ["minutes", "seconds"].includes(unit)
+              ? "cardio"
+              : "strength";
+        const weight = Number(set.weight);
+        const reps = Number(set.reps);
+        appData.workouts.push({
+          id,
+          name: String(session.name),
+          weight,
+          sets: 1,
+          reps,
+          activityType,
+          unit,
+          duration: activityType === "cardio" || unit === "mph" ? reps : 0,
+          distance: ["mi", "yards"].includes(unit) ? weight : 0,
+          date,
+          sourceApp: "ironpulse",
+          sourceSessionId: String(sessionId),
+          sourceSetIndex: setIndex,
+          updatedAt: Date.parse(session.endTime || session.startTime) || Date.now(),
+        });
+        existingIds.add(id);
+        importedCount++;
+      });
+    });
+
+    renderAll();
+    showMessage(
+      "IronPulse Import Complete",
+      `Imported ${importedCount} set(s) from IronPulse.${skippedCount ? ` Skipped ${skippedCount} duplicate or invalid item(s).` : ""}`,
+    );
+  } catch (err) {
+    console.error("IronPulse import error:", err);
+    showMessage("IronPulse Import Error", err.message);
+  }
+}
+
+function syncWorkoutsToIronPulse() {
+  try {
+    const history = getIronPulseHistory();
+    const hubWorkouts = appData.workouts.filter(
+      (workout) => !workout.deleted && !isIronPulseWorkout(workout),
+    );
+    const existingByHubId = new Map(
+      history
+        .filter((session) => session && session.sourceApp === "productivity-hub")
+        .map((session) => [String(session.hubWorkoutId), session]),
+    );
+    let syncedCount = 0;
+
+    hubWorkouts.forEach((workout) => {
+      const hubWorkoutId = String(workout.id);
+      const startTime = `${normalizeDate(workout.date)}T12:00:00`;
+      const setCount = Math.max(1, Number(workout.sets) || 1);
+      const session = {
+        id: `hub_${encodeURIComponent(hubWorkoutId)}`,
+        sourceApp: "productivity-hub",
+        hubWorkoutId,
+        name: workout.name,
+        unit: workout.unit || "lbs",
+        startTime,
+        endTime: startTime,
+        routineName: "Productivity Hub",
+        defaultRest: 90,
+        sets: Array.from({ length: setCount }, (_, index) => ({
+          setNum: index + 1,
+          weight: Number(workout.weight) || 0,
+          reps: Number(workout.reps) || 0,
+          timestamp: "",
+          weightChanged: false,
+          previousWeight: Number(workout.weight) || 0,
+        })),
+      };
+      const existing = existingByHubId.get(hubWorkoutId);
+      if (existing) {
+        Object.assign(existing, session);
+      } else {
+        history.unshift(session);
+      }
+      syncedCount++;
+    });
+
+    localStorage.setItem(IRONPULSE_HISTORY_KEY, JSON.stringify(history));
+    showMessage(
+      "IronPulse Sync Complete",
+      `Synced ${syncedCount} productivity tracker workout(s) to IronPulse. Open or refresh IronPulse to see them in workout history.`,
+    );
+  } catch (err) {
+    console.error("IronPulse sync error:", err);
+    showMessage("IronPulse Sync Error", err.message);
+  }
+}
+
 function openWorkoutModal() {
   document.getElementById("workoutNameInput").value = "";
   document.getElementById("workoutWeightInput").value = "";
