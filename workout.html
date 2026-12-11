@@ -172,7 +172,7 @@
             </div>
 
             <!-- TWO PROMINENT BUTTONS -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 max-w-xl mx-auto pt-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 max-w-2xl mx-auto pt-4">
                 <button onclick="switchView('setup')"
                     class="group relative overflow-hidden bg-gradient-to-br from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 p-6 sm:p-8 rounded-2xl shadow-xl shadow-emerald-950/40 border border-emerald-400/40 flex flex-col items-center text-center transition-all duration-300 hover:scale-[1.02] active:scale-[0.98]">
                     <div
@@ -203,6 +203,15 @@
                         class="font-display text-3xl font-black tracking-wider uppercase leading-none text-slate-100">View
                         History</span>
                     <span class="text-xs font-medium text-slate-400 mt-1">Review recorded logs & weights</span>
+                </button>
+
+                <button onclick="switchView('programs')"
+                    class="group relative overflow-hidden bg-slate-900 hover:bg-slate-800/90 text-slate-100 p-6 sm:p-8 rounded-2xl shadow-xl border border-slate-800 hover:border-emerald-500/40 flex flex-col items-center text-center transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] sm:col-span-2">
+                    <div class="w-14 h-14 rounded-2xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+                        <i class="fa-solid fa-list-check text-2xl text-cyan-300"></i>
+                    </div>
+                    <span class="font-display text-2xl font-black tracking-wider uppercase leading-none">Imported Workouts</span>
+                    <span class="text-xs font-medium text-slate-400 mt-1">Build a routine from CSV and follow it set by set</span>
                 </button>
             </div>
 
@@ -331,9 +340,21 @@
                             class="font-display text-2xl font-bold uppercase tracking-wider text-slate-100">Bench
                             Press</span>
                     </div>
+
                     <div
                         class="bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 px-3 py-1 rounded-full text-xs font-extrabold tracking-wider uppercase">
-                        Set #<span id="activeSetNumber">1</span>
+                        Set #<span id="activeSetNumber">1</span><span id="activeSetLimit" class="hidden"></span>
+                    </div>
+                </div>
+
+                <div id="exerciseRecommendation"
+                    class="hidden mb-2 rounded-xl border border-cyan-500/20 bg-cyan-500/5 px-3 py-2 text-xs text-cyan-100">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span id="exerciseRecommendationText"></span>
+                        <button id="useRecommendedWeight" type="button" onclick="applyRecommendedWeight()"
+                            class="hidden rounded-lg border border-cyan-400/30 bg-cyan-400/10 px-2.5 py-1 font-bold text-cyan-200 hover:bg-cyan-400/20">
+                            Use suggested weight
+                        </button>
                     </div>
                 </div>
 
@@ -483,7 +504,7 @@
                 <div class="bg-slate-950 border border-slate-800/80 p-4 rounded-2xl my-5 text-left">
                     <div class="flex justify-between items-center mb-2">
                         <span class="text-xs font-bold uppercase tracking-wider text-slate-400">
-                            Prepare Weight For Set #<span id="nextSetNumber">2</span>
+                            <span id="restNextAction">Prepare Weight For Set</span> #<span id="nextSetNumber">2</span>
                         </span>
                         <span class="text-xs text-emerald-400 font-semibold" id="restWeightStatus">Ready</span>
                     </div>
@@ -503,7 +524,7 @@
 
                 <!-- Skip / Start Next Set Button -->
                 <div class="space-y-2">
-                    <button onclick="skipRestAndStartNext()"
+                    <button id="restContinueButton" onclick="skipRestAndStartNext()"
                         class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 py-4 rounded-xl font-display text-2xl font-black uppercase tracking-wider shadow-lg shadow-emerald-500/20 transition-all hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-2">
                         <i class="fa-solid fa-bolt text-lg"></i> Start Next Set
                     </button>
@@ -554,6 +575,70 @@
             </div>
         </section>
 
+        <!-- ================= VIEW 6: IMPORTED WORKOUTS & GUIDED RUNNER ================= -->
+        <section id="viewPrograms" class="view-screen hidden max-w-3xl mx-auto w-full space-y-5">
+            <div class="flex items-center justify-between gap-3">
+                <div>
+                    <h2 class="font-display text-3xl font-bold uppercase tracking-wider text-slate-100">Workout Plans</h2>
+                    <p class="text-xs text-slate-400">Import a CSV or run a saved plan with timed rests.</p>
+                </div>
+                <button onclick="switchView('main')" class="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold text-slate-300 hover:text-white">Home</button>
+            </div>
+
+            <div class="flex gap-2 border-b border-slate-800" role="tablist" aria-label="Workout plan tabs">
+                <button id="programTabLibrary" onclick="switchProgramTab('library')" role="tab" aria-selected="true"
+                    class="rounded-t-xl border-b-2 border-emerald-400 px-4 py-3 text-sm font-bold text-emerald-300">Imported Workouts</button>
+                <button id="programTabRunner" onclick="switchProgramTab('runner')" role="tab" aria-selected="false"
+                    class="rounded-t-xl border-b-2 border-transparent px-4 py-3 text-sm font-bold text-slate-400 hover:text-white">Set Workout</button>
+            </div>
+
+            <div id="programPanelLibrary" role="tabpanel" class="space-y-5">
+                <form onsubmit="importWorkoutCSV(event)" class="space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-5">
+                    <div>
+                        <h3 class="font-display text-2xl font-bold uppercase text-slate-100">Import a CSV plan</h3>
+                        <p class="mt-1 text-xs text-slate-400">Use one row per exercise with these columns: <code class="text-emerald-300">exercise,sets,reps,weight,unit,rest_seconds</code>. Unit and rest_seconds are optional.</p>
+                    </div>
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <label class="text-xs font-bold uppercase tracking-wide text-slate-300">
+                            Workout name
+                            <input id="importWorkoutName" required maxlength="80" placeholder="Push Day"
+                                class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm font-semibold normal-case text-slate-100 outline-none focus:border-emerald-500">
+                        </label>
+                        <label class="text-xs font-bold uppercase tracking-wide text-slate-300">
+                            CSV file
+                            <input id="workoutCSVFile" type="file" accept=".csv,text/csv" required
+                                class="mt-2 block w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-500/15 file:px-3 file:py-2 file:font-bold file:text-emerald-300">
+                        </label>
+                    </div>
+                    <p class="text-[11px] text-slate-500">Example row: <code>Shoulder Press,3,10,35,lbs,90</code>. Files stay in this browser.</p>
+                    <p id="csvImportStatus" class="hidden text-xs font-semibold" role="status" aria-live="polite"></p>
+                    <button type="submit" class="rounded-xl bg-emerald-500 px-4 py-3 text-sm font-extrabold text-slate-950 hover:bg-emerald-400">
+                        <i class="fa-solid fa-file-import mr-1"></i> Import Workout
+                    </button>
+                </form>
+                <div>
+                    <h3 class="mb-3 font-display text-2xl font-bold uppercase text-slate-100">Saved workouts</h3>
+                    <div id="importedWorkoutList" class="space-y-3"></div>
+                </div>
+            </div>
+
+            <div id="programPanelRunner" role="tabpanel" class="hidden space-y-4">
+                <div class="rounded-2xl border border-slate-800 bg-slate-900 p-5">
+                    <h3 class="font-display text-2xl font-bold uppercase text-slate-100">Guided set workout</h3>
+                    <p class="mt-1 text-xs text-slate-400">Complete the planned sets, take the rest timer, then continue to the next exercise.</p>
+                    <label class="mt-4 block text-xs font-bold uppercase tracking-wide text-slate-300">
+                        Choose a saved workout
+                        <select id="runnerWorkoutSelect" class="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm font-semibold text-slate-100"></select>
+                    </label>
+                    <div id="runnerWorkoutPreview" class="mt-3 text-xs text-slate-400"></div>
+                    <button id="startImportedWorkoutButton" type="button" onclick="startSelectedWorkout()"
+                        class="mt-4 w-full rounded-xl bg-emerald-500 px-4 py-3 font-display text-xl font-black uppercase tracking-wide text-slate-950 hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-40">
+                        Start Set Workout
+                    </button>
+                </div>
+            </div>
+        </section>
+
     </main>
 
     <!-- GLOBAL FOOTER -->
@@ -590,10 +675,15 @@
     <script>
         // ================= APP STATE MANAGEMENT =================
         const STORAGE_KEY = 'ironpulse_workout_history_v1';
+        const PROGRAMS_STORAGE_KEY = 'ironpulse_workout_programs_v1';
 
         let state = {
             currentView: 'main',
             activeSession: null, // { name, initialWeight, unit, defaultRest, sets: [] }
+            routineExercises: null,
+            routineName: '',
+            routineIndex: 0,
+            recommendedWeight: null,
             currentSetNumber: 1,
             currentWeight: 135,
             currentReps: 10,
@@ -610,6 +700,7 @@
             loadHistoryStats();
             initStickmanCanvas();
             renderHistoryList();
+            renderImportedWorkouts();
         });
 
         // Switch Screen Views smoothly
@@ -632,8 +723,235 @@
 
             if (viewName === 'active') {
                 resizeCanvas();
+                renderExerciseRecommendation();
             } else if (viewName === 'history') {
                 renderHistoryList();
+            } else if (viewName === 'programs') {
+                renderImportedWorkouts();
+            }
+        }
+
+        function switchProgramTab(tabName) {
+            const showLibrary = tabName === 'library';
+            document.getElementById('programPanelLibrary').classList.toggle('hidden', !showLibrary);
+            document.getElementById('programPanelRunner').classList.toggle('hidden', showLibrary);
+            document.getElementById('programTabLibrary').setAttribute('aria-selected', String(showLibrary));
+            document.getElementById('programTabRunner').setAttribute('aria-selected', String(!showLibrary));
+            document.getElementById('programTabLibrary').className = showLibrary
+                ? 'rounded-t-xl border-b-2 border-emerald-400 px-4 py-3 text-sm font-bold text-emerald-300'
+                : 'rounded-t-xl border-b-2 border-transparent px-4 py-3 text-sm font-bold text-slate-400 hover:text-white';
+            document.getElementById('programTabRunner').className = showLibrary
+                ? 'rounded-t-xl border-b-2 border-transparent px-4 py-3 text-sm font-bold text-slate-400 hover:text-white'
+                : 'rounded-t-xl border-b-2 border-emerald-400 px-4 py-3 text-sm font-bold text-emerald-300';
+        }
+
+        function parseCSV(text) {
+            const rows = [];
+            let row = [];
+            let cell = '';
+            let inQuotes = false;
+
+            for (let i = 0; i < text.length; i++) {
+                const char = text[i];
+                if (char === '"') {
+                    if (inQuotes && text[i + 1] === '"') {
+                        cell += '"';
+                        i++;
+                    } else {
+                        inQuotes = !inQuotes;
+                    }
+                } else if (char === ',' && !inQuotes) {
+                    row.push(cell.trim());
+                    cell = '';
+                } else if ((char === '\n' || char === '\r') && !inQuotes) {
+                    if (char === '\r' && text[i + 1] === '\n') i++;
+                    row.push(cell.trim());
+                    if (row.some(value => value !== '')) rows.push(row);
+                    row = [];
+                    cell = '';
+                } else {
+                    cell += char;
+                }
+            }
+
+            if (inQuotes) throw new Error('The CSV has an unfinished quoted field.');
+            row.push(cell.trim());
+            if (row.some(value => value !== '')) rows.push(row);
+            return rows;
+        }
+
+        async function importWorkoutCSV(event) {
+            event.preventDefault();
+            const status = document.getElementById('csvImportStatus');
+            const workoutName = document.getElementById('importWorkoutName').value.trim();
+            const file = document.getElementById('workoutCSVFile').files[0];
+            status.classList.remove('hidden', 'text-rose-300', 'text-emerald-300');
+
+            try {
+                if (!workoutName) throw new Error('Enter a name for this workout.');
+                if (!file) throw new Error('Choose a CSV file to import.');
+                const rows = parseCSV((await file.text()).replace(/^\uFEFF/, ''));
+                if (rows.length < 2) throw new Error('The CSV needs a header row and at least one exercise.');
+
+                const headers = rows[0].map(value => value.toLowerCase().replace(/[\s-]+/g, '_'));
+                const findColumn = (...names) => headers.findIndex(header => names.includes(header));
+                const exerciseColumn = findColumn('exercise', 'exercise_name', 'name');
+                const setsColumn = findColumn('sets', 'set');
+                const repsColumn = findColumn('reps', 'rep');
+                const weightColumn = findColumn('weight');
+                const unitColumn = findColumn('unit');
+                const restColumn = findColumn('rest_seconds', 'rest', 'rest_sec');
+
+                if ([exerciseColumn, setsColumn, repsColumn, weightColumn].some(index => index < 0)) {
+                    throw new Error('Required columns are exercise, sets, reps, and weight.');
+                }
+
+                const exercises = rows.slice(1).map((cells, index) => {
+                    const rowNumber = index + 2;
+                    const valueAt = column => column < 0 ? '' : (cells[column] || '').trim();
+                    const exercise = valueAt(exerciseColumn);
+                    const sets = Number(valueAt(setsColumn));
+                    const reps = Number(valueAt(repsColumn));
+                    const weight = Number(valueAt(weightColumn));
+                    const unit = (valueAt(unitColumn) || 'lbs').toLowerCase();
+                    const rest = valueAt(restColumn) === '' ? 90 : Number(valueAt(restColumn));
+
+                    if (!exercise) throw new Error(`Row ${rowNumber}: exercise name is required.`);
+                    if (!Number.isInteger(sets) || sets < 1 || sets > 100) throw new Error(`Row ${rowNumber}: sets must be a whole number from 1 to 100.`);
+                    if (!Number.isInteger(reps) || reps < 1 || reps > 999) throw new Error(`Row ${rowNumber}: reps must be a whole number from 1 to 999.`);
+                    if (valueAt(weightColumn) === '') throw new Error(`Row ${rowNumber}: weight is required (use 0 for bodyweight).`);
+                    if (!Number.isFinite(weight) || weight < 0) throw new Error(`Row ${rowNumber}: weight must be zero or greater.`);
+                    if (!['lbs', 'kg'].includes(unit)) throw new Error(`Row ${rowNumber}: unit must be lbs or kg.`);
+                    if (!Number.isInteger(rest) || rest < 0 || rest > 3600) throw new Error(`Row ${rowNumber}: rest_seconds must be a whole number from 0 to 3600.`);
+                    return { name: exercise, sets, reps, weight, unit, rest };
+                });
+
+                const programs = getImportedWorkouts();
+                programs.unshift({
+                    id: `plan_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+                    name: workoutName,
+                    createdAt: new Date().toISOString(),
+                    exercises
+                });
+                localStorage.setItem(PROGRAMS_STORAGE_KEY, JSON.stringify(programs));
+                document.getElementById('workoutCSVFile').value = '';
+                status.innerText = `Imported "${workoutName}" with ${exercises.length} exercises.`;
+                status.classList.add('text-emerald-300');
+                renderImportedWorkouts();
+            } catch (error) {
+                status.innerText = error.message || 'Could not import this CSV.';
+                status.classList.add('text-rose-300');
+            }
+        }
+
+        function getImportedWorkouts() {
+            try {
+                const programs = JSON.parse(localStorage.getItem(PROGRAMS_STORAGE_KEY)) || [];
+                return Array.isArray(programs) ? programs.filter(program => program && Array.isArray(program.exercises)) : [];
+            } catch (error) {
+                console.error('Could not read imported workouts from local storage.', error);
+                return [];
+            }
+        }
+
+        function renderImportedWorkouts() {
+            const programs = getImportedWorkouts();
+            const list = document.getElementById('importedWorkoutList');
+            const select = document.getElementById('runnerWorkoutSelect');
+            const selectedId = select.value;
+            select.innerHTML = programs.length
+                ? programs.map(program => `<option value="${escapeHtml(program.id)}">${escapeHtml(program.name)}</option>`).join('')
+                : '<option value="">Import a workout to get started</option>';
+            if (programs.some(program => program.id === selectedId)) select.value = selectedId;
+
+            document.getElementById('startImportedWorkoutButton').disabled = programs.length === 0;
+            list.innerHTML = programs.length ? programs.map(program => `
+                <article class="flex flex-col gap-3 rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <h4 class="font-display text-xl font-bold uppercase text-slate-100">${escapeHtml(program.name)}</h4>
+                        <p class="text-xs text-slate-400">${program.exercises.length} exercises · ${program.exercises.reduce((total, exercise) => total + Number(exercise.sets || 0), 0)} planned sets</p>
+                        <p class="mt-1 text-[11px] text-slate-500">${program.exercises.map(exercise => `${escapeHtml(exercise.name)} (${exercise.sets}×${exercise.reps})`).join(' · ')}</p>
+                    </div>
+                    <div class="flex shrink-0 gap-2">
+                        <button onclick="startImportedWorkoutById('${escapeHtml(program.id)}')"
+                            class="rounded-xl bg-emerald-500 px-3 py-2.5 text-xs font-extrabold text-slate-950 hover:bg-emerald-400">Start</button>
+                        <button onclick="deleteImportedWorkout('${escapeHtml(program.id)}')"
+                            class="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2.5 text-xs font-bold text-rose-300 hover:bg-rose-500/20" aria-label="Delete ${escapeHtml(program.name)}">Delete</button>
+                    </div>
+                </article>
+            `).join('') : '<div class="rounded-2xl border border-dashed border-slate-800 p-8 text-center text-sm text-slate-500">No imported workouts yet. Add a CSV above to create a plan.</div>';
+
+            renderRunnerPreview();
+        }
+
+        function renderRunnerPreview() {
+            const selected = getImportedWorkouts().find(program => program.id === document.getElementById('runnerWorkoutSelect').value);
+            const preview = document.getElementById('runnerWorkoutPreview');
+            preview.innerHTML = selected
+                ? selected.exercises.map((exercise, index) => `<div class="flex justify-between gap-3 border-b border-slate-800 py-2 last:border-0"><span>${index + 1}. ${escapeHtml(exercise.name)}</span><span class="shrink-0">${exercise.sets} sets × ${exercise.reps} reps · ${exercise.rest}s rest</span></div>`).join('')
+                : '<p>Import a workout plan to use the guided runner.</p>';
+            document.getElementById('startImportedWorkoutButton').disabled = !selected;
+        }
+
+        function selectWorkoutForRunner(id) {
+            document.getElementById('runnerWorkoutSelect').value = id;
+            switchProgramTab('runner');
+            renderRunnerPreview();
+        }
+
+        function startImportedWorkoutById(id) {
+            selectWorkoutForRunner(id);
+            startSelectedWorkout();
+        }
+
+        function deleteImportedWorkout(id) {
+            const programs = getImportedWorkouts().filter(program => program.id !== id);
+            localStorage.setItem(PROGRAMS_STORAGE_KEY, JSON.stringify(programs));
+            renderImportedWorkouts();
+        }
+
+        document.getElementById('runnerWorkoutSelect').addEventListener('change', renderRunnerPreview);
+
+        function startSelectedWorkout() {
+            const program = getImportedWorkouts().find(item => item.id === document.getElementById('runnerWorkoutSelect').value);
+            if (!program || program.exercises.length === 0) return;
+            state.routineExercises = program.exercises;
+            state.routineName = program.name;
+            state.routineIndex = 0;
+            beginRoutineExercise();
+        }
+
+        function beginRoutineExercise() {
+            const exercise = state.routineExercises[state.routineIndex];
+            state.activeSession = {
+                id: `workout_${Date.now()}_${state.routineIndex}`,
+                name: exercise.name,
+                unit: exercise.unit,
+                defaultRest: exercise.rest,
+                startTime: new Date().toISOString(),
+                routineName: state.routineName,
+                sets: []
+            };
+            state.currentSetNumber = 1;
+            state.currentWeight = exercise.weight;
+            state.currentReps = exercise.reps;
+            const title = `${exercise.name} (${state.routineIndex + 1}/${state.routineExercises.length})`;
+            document.getElementById('headerWorkoutName').innerText = `${state.routineName} · ${title}`;
+            document.getElementById('activeWorkoutTitle').innerText = title;
+            document.getElementById('activeUnitLabel').innerText = exercise.unit;
+            setAnimationForExercise(exercise.name);
+            updateActiveSetUI();
+            switchView('active');
+        }
+
+        function setAnimationForExercise(name) {
+            const lowerName = name.toLowerCase();
+            if (lowerName.includes('curl') || lowerName.includes('bicep') || lowerName.includes('arm')) {
+                setAnimationType('curl');
+            } else if (lowerName.includes('squat') || lowerName.includes('leg') || lowerName.includes('press')) {
+                setAnimationType('squat');
+            } else {
+                setAnimationType('bench');
             }
         }
 
@@ -659,6 +977,8 @@
             const unit = document.getElementById('setupUnit').value;
             const restSec = parseInt(document.getElementById('setupRestSeconds').value) || 90;
 
+            state.routineExercises = null;
+            state.routineName = '';
             state.activeSession = {
                 id: 'wok_' + Date.now(),
                 name: name,
@@ -672,15 +992,7 @@
             state.currentWeight = weight;
             state.currentReps = 10;
 
-            // Automatically set animation type based on exercise name
-            const lowerName = name.toLowerCase();
-            if (lowerName.includes('curl') || lowerName.includes('bicep') || lowerName.includes('arm')) {
-                setAnimationType('curl');
-            } else if (lowerName.includes('squat') || lowerName.includes('leg') || lowerName.includes('press')) {
-                setAnimationType('squat');
-            } else {
-                setAnimationType('bench');
-            }
+            setAnimationForExercise(name);
 
             // Update UI fields
             document.getElementById('headerWorkoutName').innerText = name;
@@ -693,8 +1005,17 @@
 
         function updateActiveSetUI() {
             document.getElementById('activeSetNumber').innerText = state.currentSetNumber;
+            const setLimit = document.getElementById('activeSetLimit');
+            if (state.routineExercises) {
+                setLimit.innerText = ` / ${state.routineExercises[state.routineIndex].sets}`;
+                setLimit.classList.remove('hidden');
+            } else {
+                setLimit.innerText = '';
+                setLimit.classList.add('hidden');
+            }
             document.getElementById('activeWeightInput').value = state.currentWeight;
             document.getElementById('activeRepsInput').value = state.currentReps;
+            renderExerciseRecommendation();
 
             // Check if weight changed from previous set
             const indicator = document.getElementById('weightChangeIndicator');
@@ -733,6 +1054,58 @@
             state.currentReps = parseInt(e.target.value) || 1;
         });
 
+        function normalizeExerciseName(name) {
+            return name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+        }
+
+        function getExerciseRecommendation(name, unit) {
+            const query = normalizeExerciseName(name);
+            if (query.length < 4) return null;
+            const match = getSavedHistory().find(workout => {
+                const loggedName = normalizeExerciseName(workout.name || '');
+                if (loggedName.length < 4) return false;
+                return loggedName === query || loggedName.includes(query) || query.includes(loggedName);
+            });
+            if (!match || !match.sets || match.sets.length === 0) return null;
+
+            const lastSet = match.sets[match.sets.length - 1];
+            let weight = Number(lastSet.weight);
+            if (!Number.isFinite(weight)) return null;
+            if (match.unit !== unit) {
+                if (match.unit === 'kg' && unit === 'lbs') weight *= 2.20462;
+                else if (match.unit === 'lbs' && unit === 'kg') weight /= 2.20462;
+                else return null;
+                weight = Math.round(weight * 10) / 10;
+            }
+            return { workout: match, set: lastSet, weight };
+        }
+
+        function renderExerciseRecommendation() {
+            const panel = document.getElementById('exerciseRecommendation');
+            const action = document.getElementById('useRecommendedWeight');
+            if (!panel || !state.activeSession) return;
+            const recommendation = getExerciseRecommendation(state.activeSession.name, state.activeSession.unit);
+            state.recommendedWeight = recommendation ? recommendation.weight : null;
+            if (!recommendation) {
+                panel.classList.add('hidden');
+                return;
+            }
+
+            const date = new Date(recommendation.workout.startTime).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+            const original = `${recommendation.set.weight} ${recommendation.workout.unit}`;
+            const suggestion = `${recommendation.weight} ${state.activeSession.unit}`;
+            document.getElementById('exerciseRecommendationText').innerText =
+                `Previous ${recommendation.workout.name} (${date}): ${original} × ${recommendation.set.reps} reps. Suggested starting weight: ${suggestion}.`;
+            action.classList.remove('hidden');
+            panel.classList.remove('hidden');
+        }
+
+        function applyRecommendedWeight() {
+            if (state.recommendedWeight === null) return;
+            state.currentWeight = state.recommendedWeight;
+            updateActiveSetUI();
+        }
+
 
         // ================= SET COMPLETION & REST COUNTDOWN =================
         function finishSetAndRest() {
@@ -762,7 +1135,19 @@
             state.restTimeTotal = duration;
             state.restTimeRemaining = duration;
 
-            document.getElementById('nextSetNumber').innerText = state.currentSetNumber + 1;
+            const isFinalSet = state.routineExercises &&
+                state.currentSetNumber >= state.routineExercises[state.routineIndex].sets;
+            const isFinalExercise = isFinalSet &&
+                state.routineIndex === state.routineExercises.length - 1;
+            document.getElementById('restNextAction').innerText = isFinalSet
+                ? (isFinalExercise ? 'Final cooldown' : 'Next exercise:')
+                : 'Prepare Weight For Set';
+            document.getElementById('nextSetNumber').innerText = isFinalSet
+                ? (isFinalExercise ? '' : state.routineExercises[state.routineIndex + 1].name)
+                : state.currentSetNumber + 1;
+            document.getElementById('restContinueButton').innerHTML = isFinalSet
+                ? `<i class="fa-solid fa-bolt text-lg"></i> ${isFinalExercise ? 'Finish Workout' : 'Continue Workout'}`
+                : '<i class="fa-solid fa-bolt text-lg"></i> Start Next Set';
             document.getElementById('restWeightDisplay').innerText = state.currentWeight;
             document.getElementById('restWeightUnit').innerText = state.activeSession.unit;
 
@@ -835,9 +1220,41 @@
 
         function skipRestAndStartNext() {
             if (state.restInterval) clearInterval(state.restInterval);
+            if (state.routineExercises) {
+                const plannedSets = state.routineExercises[state.routineIndex].sets;
+                if (state.currentSetNumber >= plannedSets) {
+                    state.activeSession.endTime = new Date().toISOString();
+                    saveWorkoutRecord(state.activeSession);
+                    if (state.routineIndex + 1 < state.routineExercises.length) {
+                        state.routineIndex++;
+                        beginRoutineExercise();
+                    } else {
+                        completeGuidedWorkout();
+                    }
+                    return;
+                }
+            }
             state.currentSetNumber++;
             updateActiveSetUI();
             switchView('active');
+        }
+
+        function completeGuidedWorkout() {
+            state.activeSession = null;
+            state.routineExercises = null;
+            state.routineName = '';
+            state.routineIndex = 0;
+            loadHistoryStats();
+            switchView('programs');
+            switchProgramTab('runner');
+            showModal(
+                'Workout Complete!',
+                'All planned exercises and sets are saved in your workout history.',
+                'fa-circle-check',
+                'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
+                'Done',
+                closeModal
+            );
         }
 
 
@@ -864,6 +1281,9 @@
             }
 
             state.activeSession = null;
+            state.routineExercises = null;
+            state.routineName = '';
+            state.routineIndex = 0;
             loadHistoryStats();
             switchView('main');
         }
@@ -949,6 +1369,7 @@
                                     <span><i class="fa-regular fa-calendar text-emerald-400"></i> ${dateStr} at ${timeStr}</span>
                                     <span>&bull;</span>
                                     <span>${workout.sets.length} total sets</span>
+                                    ${workout.routineName ? `<span>&bull;</span><span>${escapeHtml(workout.routineName)} plan</span>` : ''}
                                 </p>
                             </div>
                             <button onclick="deleteWorkoutRecord('${workout.id}')" class="text-slate-500 hover:text-rose-400 p-2 rounded-lg hover:bg-slate-800 transition-colors" title="Delete record">
