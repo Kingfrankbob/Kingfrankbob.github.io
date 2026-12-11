@@ -114,7 +114,7 @@
     <!-- TOP HEADER / NAV -->
     <header class="border-b border-slate-800/80 bg-slate-900/60 backdrop-blur-md sticky top-0 z-40">
         <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
-            <div class="flex items-center gap-3 cursor-pointer" onclick="switchView('main')">
+            <div class="flex items-center gap-3 cursor-pointer" onclick="returnToMain()">
                 <div
                     class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center text-slate-950 shadow-lg shadow-emerald-500/20 font-black text-2xl tracking-tighter">
                     <i class="fa-solid font-black fa-dumbbell"></i>
@@ -171,7 +171,7 @@
                 </p>
             </div>
 
-            <!-- TWO PROMINENT BUTTONS -->
+            <!-- Workout shortcuts -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 max-w-2xl mx-auto pt-4">
                 <button onclick="switchView('setup')"
                     class="group relative overflow-hidden bg-gradient-to-br from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 p-6 sm:p-8 rounded-2xl shadow-xl shadow-emerald-950/40 border border-emerald-400/40 flex flex-col items-center text-center transition-all duration-300 hover:scale-[1.02] active:scale-[0.98]">
@@ -203,6 +203,15 @@
                         class="font-display text-3xl font-black tracking-wider uppercase leading-none text-slate-100">View
                         History</span>
                     <span class="text-xs font-medium text-slate-400 mt-1">Review recorded logs & weights</span>
+                </button>
+
+                <button onclick="switchView('summary')"
+                    class="group relative overflow-hidden bg-slate-900 hover:bg-slate-800/90 text-slate-100 p-6 sm:p-8 rounded-2xl shadow-xl border border-slate-800 hover:border-cyan-500/40 flex flex-col items-center text-center transition-all duration-300 hover:scale-[1.02] active:scale-[0.98]">
+                    <div class="w-16 h-16 rounded-2xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                        <i class="fa-solid fa-chart-line text-3xl text-cyan-300"></i>
+                    </div>
+                    <span class="font-display text-3xl font-black tracking-wider uppercase leading-none text-slate-100">Progress Summary</span>
+                    <span class="text-xs font-medium text-slate-400 mt-1">See weight, reps, and workout trends</span>
                 </button>
 
                 <button onclick="switchView('programs')"
@@ -240,9 +249,9 @@
         <section id="viewSetup" class="view-screen hidden max-w-lg mx-auto w-full my-auto py-4">
             <div
                 class="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl backdrop-blur-xl relative overflow-hidden">
-                <button onclick="switchView('main')"
-                    class="absolute top-5 right-5 text-slate-400 hover:text-slate-200 p-2 rounded-full hover:bg-slate-800 transition-colors">
-                    <i class="fa-solid fa-xmark text-lg"></i>
+                <button onclick="returnToMain()" aria-label="Return to workout home" title="Return to workout home"
+                    class="absolute top-5 right-5 text-slate-400 hover:text-emerald-300 p-2 rounded-full hover:bg-slate-800 transition-colors">
+                    <i class="fa-solid fa-house text-lg"></i>
                 </button>
 
                 <div class="flex items-center gap-3 mb-6">
@@ -334,6 +343,11 @@
 
         <!-- ================= VIEW 3: ACTIVE EXERCISE SCREEN ================= -->
         <section id="viewActive" class="view-screen hidden max-w-2xl mx-auto w-full space-y-5">
+            <div class="flex justify-end">
+                <button onclick="returnToMain()" class="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold text-slate-300 hover:text-white">
+                    <i class="fa-solid fa-house mr-1"></i> Home
+                </button>
+            </div>
 
             <!-- Stickman Animation Box -->
             <div
@@ -468,6 +482,11 @@
 
         <!-- ================= VIEW 4: REST SCREEN ================= -->
         <section id="viewRest" class="view-screen hidden max-w-lg mx-auto w-full space-y-6 my-auto py-4">
+            <div class="flex justify-end">
+                <button onclick="returnToMain()" class="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold text-slate-300 hover:text-white">
+                    <i class="fa-solid fa-house mr-1"></i> Home
+                </button>
+            </div>
             <div id="restCardBox"
                 class="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 text-center shadow-2xl relative overflow-hidden transition-all duration-300">
 
@@ -555,6 +574,10 @@
                     <p class="text-xs text-slate-400 mt-1">Review dates, weights, sets, and weight changes</p>
                 </div>
                 <div class="flex items-center gap-2 w-full sm:w-auto">
+                    <button onclick="returnToMain()"
+                        class="rounded-xl border border-slate-700 bg-slate-800 px-3 py-2.5 text-xs font-bold text-slate-300 hover:text-white">
+                        <i class="fa-solid fa-house mr-1"></i> Home
+                    </button>
                     <button onclick="switchView('setup')"
                         class="flex-1 sm:flex-none bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-4 py-2.5 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5">
                         <i class="fa-solid fa-plus"></i> New Workout
@@ -581,14 +604,35 @@
             </div>
         </section>
 
-        <!-- ================= VIEW 6: IMPORTED WORKOUTS & GUIDED RUNNER ================= -->
+        <!-- ================= VIEW 6: PROGRESS SUMMARY ================= -->
+        <section id="viewSummary" class="view-screen hidden max-w-3xl mx-auto w-full space-y-6">
+            <div class="flex flex-col gap-4 rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h2 class="font-display text-3xl font-bold uppercase tracking-wider text-slate-100">Progress Summary</h2>
+                    <p class="mt-1 text-xs text-slate-400">Track your best weight and training volume over time.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <label for="progressExerciseSelect" class="sr-only">Choose exercise</label>
+                    <select id="progressExerciseSelect" onchange="renderProgressSummary()"
+                        class="min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-xs font-semibold text-slate-200 sm:max-w-56">
+                    </select>
+                    <button onclick="returnToMain()" aria-label="Return to workout home"
+                        class="shrink-0 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2.5 text-xs font-bold text-slate-300 hover:text-white">
+                        <i class="fa-solid fa-house mr-1"></i><span class="hidden sm:inline">Home</span>
+                    </button>
+                </div>
+            </div>
+            <div id="progressSummaryContent" class="space-y-5"></div>
+        </section>
+
+        <!-- ================= VIEW 7: IMPORTED WORKOUTS & GUIDED RUNNER ================= -->
         <section id="viewPrograms" class="view-screen hidden max-w-3xl mx-auto w-full space-y-5">
             <div class="flex items-center justify-between gap-3">
                 <div>
                     <h2 class="font-display text-3xl font-bold uppercase tracking-wider text-slate-100">Workout Plans</h2>
                     <p class="text-xs text-slate-400">Import a CSV or run a saved plan with timed rests.</p>
                 </div>
-                <button onclick="switchView('main')" class="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold text-slate-300 hover:text-white">Home</button>
+                <button onclick="returnToMain()" class="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold text-slate-300 hover:text-white"><i class="fa-solid fa-house mr-1"></i> Home</button>
             </div>
 
             <div class="flex gap-2 border-b border-slate-800" role="tablist" aria-label="Workout plan tabs">
@@ -706,6 +750,7 @@
             loadHistoryStats();
             initStickmanCanvas();
             renderHistoryList();
+            renderProgressSummary();
             renderImportedWorkouts();
         });
 
@@ -734,7 +779,24 @@
                 renderHistoryList();
             } else if (viewName === 'programs') {
                 renderImportedWorkouts();
+            } else if (viewName === 'summary') {
+                renderProgressSummary();
             }
+        }
+
+        function returnToMain() {
+            if (state.activeSession && ['active', 'rest'].includes(state.currentView)) {
+                showModal(
+                    'End Workout & Return Home?',
+                    'Any completed sets will be saved. The in-progress set will not be recorded.',
+                    'fa-house',
+                    'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
+                    'Save & Go Home',
+                    () => executeEndWorkout()
+                );
+                return;
+            }
+            switchView('main');
         }
 
         function switchProgramTab(tabName) {
@@ -1451,6 +1513,166 @@
                     </div>
                 `;
             }).join('');
+        }
+
+        function renderProgressSummary() {
+            const select = document.getElementById('progressExerciseSelect');
+            const content = document.getElementById('progressSummaryContent');
+            const exercises = new Map();
+
+            getSavedHistory().forEach(session => {
+                if (!session || !session.name || !Array.isArray(session.sets)) return;
+                const name = String(session.name).trim();
+                const unit = String(session.unit || 'lbs').toLowerCase();
+                const key = encodeURIComponent(JSON.stringify([name, unit]));
+                if (!exercises.has(key)) exercises.set(key, { name, unit, sessions: [] });
+                exercises.get(key).sessions.push(session);
+            });
+
+            if (exercises.size === 0) {
+                select.innerHTML = '<option value="">No workout history</option>';
+                select.disabled = true;
+                content.innerHTML = `
+                    <div class="rounded-2xl border border-dashed border-slate-800 bg-slate-900/50 p-10 text-center">
+                        <i class="fa-solid fa-chart-line mb-3 text-3xl text-slate-600"></i>
+                        <p class="text-sm font-semibold text-slate-300">Your progress charts will appear here.</p>
+                        <p class="mt-1 text-xs text-slate-500">Log a workout to start tracking your trends.</p>
+                        <button onclick="switchView('setup')" class="mt-4 rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-extrabold text-slate-950 hover:bg-emerald-400">Start a Workout</button>
+                    </div>`;
+                return;
+            }
+
+            const previousSelection = select.value;
+            select.disabled = false;
+            select.innerHTML = Array.from(exercises.entries())
+                .sort(([, a], [, b]) => a.name.localeCompare(b.name) || a.unit.localeCompare(b.unit))
+                .map(([key, exercise]) => `<option value="${escapeHtml(key)}">${escapeHtml(exercise.name)} · ${escapeHtml(exercise.unit)}</option>`)
+                .join('');
+            select.value = exercises.has(previousSelection) ? previousSelection : select.options[0].value;
+
+            const exercise = exercises.get(select.value);
+            const tracksReps = ['bodyweight', 'reps', 'rounds'].includes(exercise.unit);
+            const sessions = exercise.sessions
+                .map(session => {
+                    const date = new Date(session.startTime || session.endTime);
+                    const sets = session.sets.filter(set =>
+                        set &&
+                        set.weight !== null &&
+                        set.weight !== '' &&
+                        set.reps !== null &&
+                        set.reps !== '' &&
+                        Number.isFinite(Number(set.weight)) &&
+                        Number.isFinite(Number(set.reps))
+                    );
+                    if (Number.isNaN(date.getTime()) || sets.length === 0) return null;
+
+                    const totalReps = sets.reduce((total, set) => total + Math.max(0, Number(set.reps)), 0);
+                    const totalVolume = sets.reduce(
+                        (total, set) => total + Math.max(0, Number(set.weight)) * Math.max(0, Number(set.reps)),
+                        0
+                    );
+                    const bestValue = tracksReps
+                        ? Math.max(...sets.map(set => Number(set.reps)))
+                        : Math.max(...sets.map(set => Number(set.weight)));
+                    return {
+                        date,
+                        dateLabel: date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+                        bestValue,
+                        totalReps,
+                        totalVolume,
+                        setCount: sets.length
+                    };
+                })
+                .filter(Boolean)
+                .sort((a, b) => a.date - b.date);
+
+            if (sessions.length === 0) {
+                content.innerHTML = '<div class="rounded-2xl border border-dashed border-slate-800 p-8 text-center text-sm text-slate-400">No valid workout sets found for this exercise.</div>';
+                return;
+            }
+
+            const totalSets = sessions.reduce((total, session) => total + session.setCount, 0);
+            const totalReps = sessions.reduce((total, session) => total + session.totalReps, 0);
+            const bestValue = Math.max(...sessions.map(session => session.bestValue));
+            const bestLabel = tracksReps
+                ? `${formatProgressValue(bestValue)} reps`
+                : `${formatProgressValue(bestValue)} ${exercise.unit}`;
+            const metricName = tracksReps ? 'Reps' : getRoutineMetricLabels(exercise.unit).metric;
+            const volumeChart = ['lbs', 'kg'].includes(exercise.unit);
+            const secondChart = volumeChart
+                ? renderProgressChart(sessions, 'totalVolume', 'Training volume (load × reps)', `${exercise.unit}·reps`, '#22d3ee')
+                : renderProgressChart(sessions, 'totalReps', 'Total reps / duration per workout', 'reps', '#22d3ee');
+
+            content.innerHTML = `
+                <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    ${renderProgressStat('Sessions', sessions.length)}
+                    ${renderProgressStat(tracksReps ? 'Best reps' : `Best ${metricName.toLowerCase()}`, bestLabel)}
+                    ${renderProgressStat('Sets logged', totalSets)}
+                    ${renderProgressStat('Reps / duration', formatProgressValue(totalReps))}
+                </div>
+                <div class="grid gap-4 lg:grid-cols-2">
+                    ${renderProgressChart(sessions, 'bestValue', `Best ${metricName.toLowerCase()} per workout`, exercise.unit, '#34d399')}
+                    ${secondChart}
+                </div>`;
+        }
+
+        function renderProgressStat(label, value) {
+            return `<div class="rounded-2xl border border-slate-800 bg-slate-900 p-4"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">${escapeHtml(String(label))}</p><p class="mt-2 truncate font-display text-2xl font-bold text-slate-100">${escapeHtml(String(value))}</p></div>`;
+        }
+
+        function renderProgressChart(sessions, valueKey, title, unit, color) {
+            const width = 640;
+            const height = 240;
+            const left = 54;
+            const right = 18;
+            const top = 18;
+            const bottom = 42;
+            const values = sessions.map(session => session[valueKey]);
+            const minimum = Math.min(...values);
+            const maximum = Math.max(...values);
+            const padding = Math.max((maximum - minimum) * 0.15, Math.abs(maximum) * 0.05, 1);
+            const chartMin = Math.max(0, minimum - padding);
+            const chartMax = maximum + padding;
+            const chartRange = chartMax - chartMin || 1;
+            const plotWidth = width - left - right;
+            const plotHeight = height - top - bottom;
+            const coordinates = sessions.map((session, index) => ({
+                x: sessions.length === 1 ? left + plotWidth / 2 : left + (plotWidth * index) / (sessions.length - 1),
+                y: top + ((chartMax - session[valueKey]) / chartRange) * plotHeight,
+                session
+            }));
+            const grid = Array.from({ length: 5 }, (_, index) => {
+                const value = chartMax - (chartRange * index) / 4;
+                const y = top + (plotHeight * index) / 4;
+                return `<g><line x1="${left}" y1="${y}" x2="${width - right}" y2="${y}" stroke="#334155" stroke-dasharray="3 5"/><text x="${left - 8}" y="${y + 4}" fill="#94a3b8" font-size="10" text-anchor="end">${escapeHtml(formatProgressValue(value))}</text></g>`;
+            }).join('');
+            const labelStep = Math.max(1, Math.ceil(sessions.length / 5));
+            const labels = coordinates.map((point, index) => {
+                if (index !== 0 && index !== coordinates.length - 1 && index % labelStep !== 0) return '';
+                return `<text x="${point.x}" y="${height - 12}" fill="#94a3b8" font-size="10" text-anchor="middle">${escapeHtml(point.session.dateLabel)}</text>`;
+            }).join('');
+            const line = coordinates.map(point => `${point.x},${point.y}`).join(' ');
+            const dots = coordinates.map(point =>
+                `<circle cx="${point.x}" cy="${point.y}" r="4" fill="${color}" stroke="#0f172a" stroke-width="2"><title>${escapeHtml(point.session.dateLabel)}: ${escapeHtml(formatProgressValue(point.session[valueKey]))} ${escapeHtml(unit)}</title></circle>`
+            ).join('');
+
+            return `
+                <article class="min-w-0 rounded-2xl border border-slate-800 bg-slate-900 p-4">
+                    <div class="mb-2 flex items-center justify-between gap-2">
+                        <h3 class="text-xs font-bold text-slate-200">${escapeHtml(title)}</h3>
+                        <span class="shrink-0 text-[10px] text-slate-500">${sessions.length} workouts</span>
+                    </div>
+                    <svg class="h-56 w-full overflow-visible" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(title)} chart">
+                        ${grid}
+                        <polyline points="${line}" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                        ${dots}
+                        ${labels}
+                    </svg>
+                </article>`;
+        }
+
+        function formatProgressValue(value) {
+            return Number(value).toLocaleString(undefined, { maximumFractionDigits: 1 });
         }
 
         function deleteWorkoutRecord(id) {
