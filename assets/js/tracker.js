@@ -725,6 +725,29 @@ function isIronPulseWorkout(workout) {
   );
 }
 
+function getImportedIronPulseSetIdentity(workout) {
+  const match = String(workout.id).match(/^ironpulse_(.*)_(\d+)$/);
+  if (!match) return null;
+
+  let sessionId = workout.sourceSessionId;
+  if (!sessionId) {
+    try {
+      sessionId = decodeURIComponent(match[1]);
+    } catch (err) {
+      sessionId = match[1];
+    }
+  }
+
+  const sourceSetIndex = Number(workout.sourceSetIndex);
+  return {
+    sessionId: String(sessionId),
+    setIndex:
+      Number.isInteger(sourceSetIndex) && sourceSetIndex >= 0
+        ? sourceSetIndex
+        : Number(match[2]),
+  };
+}
+
 function importIronPulseWorkouts() {
   try {
     const history = getIronPulseHistory();
@@ -814,7 +837,33 @@ function syncWorkoutsToIronPulse() {
         .filter((session) => session && session.sourceApp === "productivity-hub")
         .map((session) => [String(session.hubWorkoutId), session]),
     );
+    const existingIronPulseSessionIds = new Set(
+      history
+        .filter(
+          (session) =>
+            session &&
+            session.id !== undefined &&
+            session.id !== null &&
+            session.sourceApp !== "productivity-hub",
+        )
+        .map((session) => String(session.id)),
+    );
+    const importedSetsBySession = new Map();
+    appData.workouts
+      .filter((workout) => !workout.deleted && isIronPulseWorkout(workout))
+      .forEach((workout) => {
+        const identity = getImportedIronPulseSetIdentity(workout);
+        if (!identity) return;
+        if (!importedSetsBySession.has(identity.sessionId)) {
+          importedSetsBySession.set(identity.sessionId, []);
+        }
+        importedSetsBySession.get(identity.sessionId).push({
+          workout,
+          setIndex: identity.setIndex,
+        });
+      });
     let syncedCount = 0;
+    let restoredCount = 0;
 
     hubWorkouts.forEach((workout) => {
       const hubWorkoutId = String(workout.id);
@@ -848,10 +897,45 @@ function syncWorkoutsToIronPulse() {
       syncedCount++;
     });
 
+    importedSetsBySession.forEach((importedSets, sessionId) => {
+      if (existingIronPulseSessionIds.has(sessionId)) return;
+
+      importedSets.sort((a, b) => a.setIndex - b.setIndex);
+      const firstWorkout = importedSets[0].workout;
+      const name = String(firstWorkout.name || "").trim();
+      if (!name) return;
+
+      const date = normalizeDate(firstWorkout.date);
+      const startTime = date
+        ? `${date}T12:00:00`
+        : new Date(Number(firstWorkout.updatedAt) || Date.now()).toISOString();
+      const unit = String(firstWorkout.unit || "lbs").toLowerCase();
+      history.unshift({
+        id: sessionId,
+        sourceApp: "ironpulse",
+        name,
+        unit,
+        startTime,
+        endTime: startTime,
+        routineName: "Restored from Productivity Hub",
+        defaultRest: 90,
+        sets: importedSets.map(({ workout, setIndex }) => ({
+          setNum: setIndex + 1,
+          weight: Number(workout.weight) || 0,
+          reps: Number(workout.reps) || 0,
+          timestamp: "",
+          weightChanged: false,
+          previousWeight: Number(workout.weight) || 0,
+        })),
+      });
+      existingIronPulseSessionIds.add(sessionId);
+      restoredCount++;
+    });
+
     localStorage.setItem(IRONPULSE_HISTORY_KEY, JSON.stringify(history));
     showMessage(
       "IronPulse Sync Complete",
-      `Synced ${syncedCount} productivity tracker workout(s) to IronPulse. Open or refresh IronPulse to see them in workout history.`,
+      `Synced ${syncedCount} productivity tracker workout(s) and restored ${restoredCount} imported IronPulse session(s). Open or refresh IronPulse to see them in workout history.`,
     );
   } catch (err) {
     console.error("IronPulse sync error:", err);
